@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import {
   ApprovalRequestId,
   EventId,
@@ -53,6 +53,8 @@ export type ProviderSession = typeof ProviderSession.Type;
 export const ProviderSessionForkSource = Schema.Struct({
   threadId: ThreadId,
   sourceTurnId: Schema.optional(TurnId),
+  /** Zero-based provider response position for adapters whose native fork API uses a message id. */
+  sourceTurnIndex: Schema.optional(NonNegativeInt),
   resumeCursor: Schema.optional(Schema.Unknown),
 });
 export type ProviderSessionForkSource = typeof ProviderSessionForkSource.Type;

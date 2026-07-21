@@ -604,6 +604,9 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
                   ...(requestedForkFrom.sourceTurnId !== undefined
                     ? { sourceTurnId: requestedForkFrom.sourceTurnId }
                     : {}),
+                  ...(requestedForkFrom.sourceTurnIndex !== undefined
+                    ? { sourceTurnIndex: requestedForkFrom.sourceTurnIndex }
+                    : {}),
                   resumeCursor: sourceBinding.resumeCursor,
                 };
               });

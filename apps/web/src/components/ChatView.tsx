@@ -245,6 +245,7 @@ import {
   resolveSendEnvMode,
   revokeBlobPreviewUrl,
   revokeUserMessagePreviewUrls,
+  supportsSelectedResponseFork,
   waitForStartedServerThread,
 } from "./ChatView.logic";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -5347,7 +5348,11 @@ function ChatViewContent(props: ChatViewProps) {
                 revertTurnCountByUserMessageId={revertTurnCountByUserMessageId}
                 onRevertUserMessage={onRevertUserMessage}
                 isRevertingCheckpoint={isRevertingCheckpoint}
-                {...(isServerThread && !embedded ? { onForkToSide, isForkingToSide } : {})}
+                {...(isServerThread &&
+                !embedded &&
+                supportsSelectedResponseFork(activeProviderStatus?.driver)
+                  ? { onForkToSide, isForkingToSide }
+                  : {})}
                 onImageExpand={onExpandTimelineImage}
                 markdownCwd={gitCwd ?? undefined}
                 resolvedTheme={resolvedTheme}
