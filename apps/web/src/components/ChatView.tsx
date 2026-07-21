@@ -4787,39 +4787,44 @@ function ChatViewContent(props: ChatViewProps) {
     ],
   );
 
-  const onForkToSide = useCallback(async () => {
-    if (!activeThread || !activeThreadRef || !isServerThread || isForkingToSide) return;
+  const onForkToSide = useCallback(
+    async (sourceTurnId: TurnId) => {
+      if (!activeThread || !activeThreadRef || !isServerThread || isForkingToSide) return;
 
-    const nextThreadId = newThreadId();
-    const title = truncate(`${activeThread.title} (fork)`);
-    setIsForkingToSide(true);
-    const result = await forkThread({
-      environmentId: activeThread.environmentId,
-      input: {
-        threadId: nextThreadId,
-        sourceThreadId: activeThread.id,
-        title,
-        createdAt: new Date().toISOString(),
-      },
-    });
-    setIsForkingToSide(false);
+      const nextThreadId = newThreadId();
+      const title = truncate(`${activeThread.title} (fork)`);
+      setIsForkingToSide(true);
+      const result = await forkThread({
+        environmentId: activeThread.environmentId,
+        input: {
+          threadId: nextThreadId,
+          sourceThreadId: activeThread.id,
+          sourceTurnId,
+          title,
+          createdAt: new Date().toISOString(),
+        },
+      });
+      setIsForkingToSide(false);
 
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: "Could not fork side chat",
-            description: error instanceof Error ? error.message : "The thread could not be forked.",
-          }),
-        );
+      if (result._tag === "Failure") {
+        if (!isAtomCommandInterrupted(result)) {
+          const error = squashAtomCommandFailure(result);
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: "Could not fork side chat",
+              description:
+                error instanceof Error ? error.message : "The thread could not be forked.",
+            }),
+          );
+        }
+        return;
       }
-      return;
-    }
 
-    useRightPanelStore.getState().openThread(activeThreadRef, nextThreadId, title);
-  }, [activeThread, activeThreadRef, forkThread, isForkingToSide, isServerThread]);
+      useRightPanelStore.getState().openThread(activeThreadRef, nextThreadId, title);
+    },
+    [activeThread, activeThreadRef, forkThread, isForkingToSide, isServerThread],
+  );
 
   const onImplementPlanInNewThread = useCallback(async () => {
     if (
@@ -5305,7 +5310,6 @@ function ChatViewContent(props: ChatViewProps) {
               onAddProjectScript={saveProjectScript}
               onUpdateProjectScript={updateProjectScript}
               onDeleteProjectScript={deleteProjectScript}
-              {...(isServerThread ? { onForkToSide, forkToSideDisabled: isForkingToSide } : {})}
             />
           </header>
         ) : null}
@@ -5343,6 +5347,7 @@ function ChatViewContent(props: ChatViewProps) {
                 revertTurnCountByUserMessageId={revertTurnCountByUserMessageId}
                 onRevertUserMessage={onRevertUserMessage}
                 isRevertingCheckpoint={isRevertingCheckpoint}
+                {...(isServerThread && !embedded ? { onForkToSide, isForkingToSide } : {})}
                 onImageExpand={onExpandTimelineImage}
                 markdownCwd={gitCwd ?? undefined}
                 resolvedTheme={resolvedTheme}
