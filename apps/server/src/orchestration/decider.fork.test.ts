@@ -111,12 +111,12 @@ const seedReadModel = (): OrchestrationReadModel => ({
   ],
 });
 
-const forkCommand = (sourceTurnId: TurnId) => ({
+const forkCommand = (sourceTurnId?: TurnId) => ({
   type: "thread.fork" as const,
   commandId: CommandId.make("command-fork"),
   threadId: forkThreadId,
   sourceThreadId,
-  sourceTurnId,
+  ...(sourceTurnId === undefined ? {} : { sourceTurnId }),
   title: "Forked thread",
   createdAt: now,
 });
@@ -167,6 +167,76 @@ it.layer(NodeServices.layer)("thread fork decider", (it) => {
         threadId: sourceThreadId,
         turnId: turnOneId,
       });
+    }),
+  );
+
+  it.effect("defaults to the latest completed assistant turn and excludes streaming output", () =>
+    Effect.gen(function* () {
+      const event = requireForkEvent(
+        yield* decideOrchestrationCommand({
+          command: forkCommand(),
+          readModel: seedReadModel(),
+        }),
+      );
+
+      expect(event.payload.forkedFrom.turnId).toBe(turnTwoId);
+      expect(event.payload.inheritedMessages.map((message) => message.text)).toEqual([
+        "First question",
+        "First answer",
+        "Second question",
+        "Second answer",
+      ]);
+      expect(event.payload.inheritedMessages.every((message) => !message.streaming)).toBe(true);
+    }),
+  );
+
+  it.effect("ignores finalized assistant segments from the currently running turn", () =>
+    Effect.gen(function* () {
+      const readModel = seedReadModel();
+      const source = readModel.threads[0]!;
+      const runningTurnId = TurnId.make("turn-3");
+      const event = requireForkEvent(
+        yield* decideOrchestrationCommand({
+          command: forkCommand(),
+          readModel: {
+            ...readModel,
+            threads: [
+              {
+                ...source,
+                latestTurn: {
+                  turnId: runningTurnId,
+                  state: "running",
+                  requestedAt: now,
+                  startedAt: now,
+                  completedAt: null,
+                  assistantMessageId: MessageId.make("assistant-3"),
+                },
+                messages: [
+                  ...source.messages,
+                  {
+                    id: MessageId.make("assistant-3"),
+                    role: "assistant",
+                    text: "I am invoking thread_fork now.",
+                    attachments: [],
+                    turnId: runningTurnId,
+                    streaming: false,
+                    createdAt: now,
+                    updatedAt: now,
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+      );
+
+      expect(event.payload.forkedFrom.turnId).toBe(turnTwoId);
+      expect(event.payload.inheritedMessages.map((message) => message.text)).toEqual([
+        "First question",
+        "First answer",
+        "Second question",
+        "Second answer",
+      ]);
     }),
   );
 
