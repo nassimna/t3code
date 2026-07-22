@@ -200,6 +200,7 @@ import {
   useThread,
   useThreadProposedPlans,
   useThreadRefs,
+  useThreadShells,
 } from "../state/entities";
 import { environmentShell } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
@@ -1259,6 +1260,8 @@ function ChatViewContent(props: ChatViewProps) {
   const attachmentPreviewHandoffByMessageIdRef = useRef<Record<string, string[]>>({});
   const attachmentPreviewPromotionInFlightByMessageIdRef = useRef<Record<string, true>>({});
   const sendInFlightRef = useRef(false);
+  const knownThreadIdsRef = useRef<Set<string>>(new Set());
+  const mountedAtRef = useRef(Date.now());
   const terminalUiOpenByThreadRef = useRef<Record<string, boolean>>({});
 
   useLayoutEffect(() => {
@@ -1299,6 +1302,7 @@ function ChatViewContent(props: ChatViewProps) {
   const storeSetActiveTerminal = useTerminalUiStateStore((s) => s.setActiveTerminal);
   const storeCloseTerminal = useTerminalUiStateStore((s) => s.closeTerminal);
   const serverThreadRefs = useThreadRefs();
+  const threadShells = useThreadShells();
   const serverThreadKeys = useMemo(() => serverThreadRefs.map(scopedThreadKey), [serverThreadRefs]);
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const draftThreadKeys = useMemo(
@@ -1428,6 +1432,26 @@ function ChatViewContent(props: ChatViewProps) {
     [activeThread],
   );
   const activeThreadKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
+  useEffect(() => {
+    const currentIds = new Set(
+      threadShells.map((thread) => `${thread.environmentId}:${thread.id}`),
+    );
+    if (!embedded && activeThread && activeThreadRef) {
+      for (const thread of threadShells) {
+        const key = `${thread.environmentId}:${thread.id}`;
+        if (
+          !knownThreadIdsRef.current.has(key) &&
+          thread.environmentId === activeThread.environmentId &&
+          thread.projectId === activeThread.projectId &&
+          thread.forkedFrom?.threadId === activeThread.id &&
+          Date.parse(thread.createdAt) >= mountedAtRef.current - 2_000
+        ) {
+          useRightPanelStore.getState().openThread(activeThreadRef, thread.id, thread.title);
+        }
+      }
+    }
+    knownThreadIdsRef.current = currentIds;
+  }, [activeThread, activeThreadRef, embedded, threadShells]);
   const [timelineAnchor, setTimelineAnchor] = useState<{
     readonly threadKey: string | null;
     readonly messageId: MessageId | null;

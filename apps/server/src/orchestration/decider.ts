@@ -273,17 +273,31 @@ export const decideOrchestrationCommand = Effect.fn("decideOrchestrationCommand"
         threadId: command.threadId,
       });
 
-      const sourceTurnId = command.sourceTurnId;
-      if (!sourceThread.messages.some((message) => message.turnId === sourceTurnId)) {
+      const runningTurnId =
+        sourceThread.latestTurn?.state === "running" ? sourceThread.latestTurn.turnId : null;
+      const latestCompletedTurnId = sourceThread.messages
+        .toReversed()
+        .find(
+          (message) =>
+            message.role === "assistant" &&
+            message.turnId !== null &&
+            message.turnId !== runningTurnId &&
+            !message.streaming,
+        )?.turnId;
+      const sourceTurnId = command.sourceTurnId ?? latestCompletedTurnId ?? null;
+      if (
+        sourceTurnId !== null &&
+        !sourceThread.messages.some((message) => message.turnId === sourceTurnId)
+      ) {
         return yield* new OrchestrationCommandInvariantError({
           commandType: command.type,
           detail: `Turn '${sourceTurnId}' was not found in source thread '${sourceThread.id}'.`,
         });
       }
-      const latestTurn = sourceThread.latestTurn;
       if (
-        latestTurn?.turnId === sourceTurnId &&
-        latestTurn.state === "running"
+        sourceTurnId !== null &&
+        sourceThread.latestTurn?.turnId === sourceTurnId &&
+        sourceThread.latestTurn.state === "running"
       ) {
         return yield* new OrchestrationCommandInvariantError({
           commandType: command.type,
@@ -291,9 +305,10 @@ export const decideOrchestrationCommand = Effect.fn("decideOrchestrationCommand"
         });
       }
 
-      const cutoffIndex = sourceThread.messages.findLastIndex(
-        (message) => message.turnId === sourceTurnId,
-      );
+      const cutoffIndex =
+        sourceTurnId === null
+          ? sourceThread.messages.length - 1
+          : sourceThread.messages.findLastIndex((message) => message.turnId === sourceTurnId);
       const inheritedMessages = sourceThread.messages
         .slice(0, cutoffIndex + 1)
         .filter((message) => !message.streaming)

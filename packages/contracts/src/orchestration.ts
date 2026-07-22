@@ -553,7 +553,7 @@ const ThreadForkCommand = Schema.Struct({
   commandId: CommandId,
   threadId: ThreadId,
   sourceThreadId: ThreadId,
-  sourceTurnId: TurnId,
+  sourceTurnId: Schema.optional(TurnId),
   title: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
 });
